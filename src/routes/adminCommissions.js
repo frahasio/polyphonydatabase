@@ -157,8 +157,10 @@ router.post('/:id/mark-paid', async (req, res) => {
   }
 });
 
-// Mark a paid commission as delivered; emails the commissioner (optionally
-// with a link to the finished edition).
+// Mark a commission as delivered and email the commissioner (optionally
+// with a link to the finished edition). A paid commission is the normal
+// case; an offered one can be sent too, when the work was finished even
+// though the commissioner never paid.
 router.post('/:id/fulfil', async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10) || 0;
@@ -172,12 +174,12 @@ router.post('/:id/fulfil', async (req, res) => {
     const result = await pool.query(
       `UPDATE commissions
          SET status = 'fulfilled', edition_url = $1, fulfilled_at = NOW(), updated_at = NOW()
-       WHERE id = $2 AND status = 'paid'
+       WHERE id = $2 AND status IN ('paid', 'offered')
        RETURNING *`,
       [editionUrl || null, id]
     );
     if (!result.rows.length) {
-      return res.status(400).json({ error: 'Commission not found or not in a paid state' });
+      return res.status(400).json({ error: 'Commission not found or not ready to send' });
     }
 
     const sent = await emailService.sendCommissionReadyEmail(result.rows[0]);
@@ -205,6 +207,39 @@ router.post('/:id/cancel', async (req, res) => {
     res.json({ message: 'Commission cancelled' });
   } catch (error) {
     console.error('Commission cancel error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Put a cancelled commission back into the workflow. A priced one returns
+// to 'offered' (so the edition can be sent without recording a payment);
+// one that never had a price returns to 'enquiry'.
+router.post('/:id/reopen', async (req, res) => {
+  try {
+    const existing = await loadEditable(req, res);
+    if (!existing) return;
+    if (existing.status !== 'cancelled') {
+      return res.status(400).json({ error: 'Only a cancelled commission can be reopened' });
+    }
+
+    const nextStatus = existing.price_pence ? 'offered' : 'enquiry';
+    const result = await pool.query(
+      `UPDATE commissions SET status = $1, updated_at = NOW()
+       WHERE id = $2 AND status = 'cancelled'
+       RETURNING *`,
+      [nextStatus, existing.id]
+    );
+    if (!result.rows.length) {
+      return res.status(400).json({ error: 'Commission cannot be reopened' });
+    }
+    res.json({
+      message: nextStatus === 'offered'
+        ? 'Commission reopened. You can now send the edition and email the commissioner.'
+        : 'Commission reopened as an enquiry.',
+      commission: result.rows[0],
+    });
+  } catch (error) {
+    console.error('Commission reopen error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

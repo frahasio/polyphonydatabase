@@ -46,7 +46,8 @@
             offered: 'Price offered — awaiting your decision',
             paid: 'Paid — thank you! We\u2019ll be in touch.',
             declined: 'Declined',
-            cancelled: 'Cancelled'
+            cancelled: 'Cancelled',
+            fulfilled: 'Ready'
         };
 
         function fmtPrice(pence, currency) {
@@ -84,6 +85,11 @@
             } else if (c.status === 'paid') {
                 document.getElementById('statusMessage').innerHTML =
                     '<div class="alert alert-success mt-3">Payment received — thank you! We\u2019ll email you about your edition.</div>';
+            } else if (c.status === 'fulfilled') {
+                const href = safeUrl(c.edition_url);
+                document.getElementById('statusMessage').innerHTML = href
+                    ? '<div class="alert alert-success mt-3">Your edition is ready. <a href="' + href + '" target="_blank" rel="noopener">Download it here</a>.</div>'
+                    : '<div class="alert alert-success mt-3">Your edition is ready. We will be in touch with the file.</div>';
             }
         }
 

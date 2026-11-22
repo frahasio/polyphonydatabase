@@ -20,7 +20,7 @@ const enquiryLimiter = rateLimit({
 });
 
 function publicView(c) {
-  return {
+  const view = {
     status: c.status,
     commissioner_name: c.commissioner_name,
     piece_description: c.piece_description,
@@ -29,6 +29,9 @@ function publicView(c) {
     currency: c.currency,
     admin_note: c.admin_note,
   };
+  // The download link is only meaningful once the edition has been sent.
+  if (c.status === 'fulfilled' && c.edition_url) view.edition_url = c.edition_url;
+  return view;
 }
 
 const ENQUIRY_RECEIVED = 'Thank you — your enquiry has been received. We will email you with a price.';

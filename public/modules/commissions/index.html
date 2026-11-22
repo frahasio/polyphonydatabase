@@ -27,6 +27,7 @@
                 <button type="button" class="btn btn-outline-secondary" data-status="offered">Offered</button>
                 <button type="button" class="btn btn-outline-secondary" data-status="paid">Paid</button>
                 <button type="button" class="btn btn-outline-secondary" data-status="fulfilled">Delivered</button>
+                <button type="button" class="btn btn-outline-secondary" data-status="cancelled">Cancelled</button>
             </div>
         </div>
 
@@ -124,8 +125,9 @@
                 const canEdit = !claimedByOther;
                 const canOffer = canEdit && (c.status === 'enquiry' || c.status === 'offered');
                 const canMarkPaid = canEdit && c.status === 'offered' && c.price_pence;
-                const canFulfil = canEdit && c.status === 'paid';
+                const canFulfil = canEdit && (c.status === 'paid' || c.status === 'offered');
                 const canCancel = canEdit && c.status !== 'paid' && c.status !== 'fulfilled' && c.status !== 'cancelled';
+                const canReopen = canEdit && c.status === 'cancelled';
 
                 let claimLine = '';
                 if (c.claimed_by) {
@@ -164,6 +166,7 @@
                                     ${canOffer ? `<button class="btn btn-primary" onclick="openOffer(${c.id})">${c.status === 'offered' ? 'Revise price' : 'Set price'}</button>` : ''}
                                     ${canMarkPaid ? `<button class="btn btn-success" onclick="markPaidCommission(${c.id})">Mark as paid</button>` : ''}
                                     ${canFulfil ? `<button class="btn btn-info" onclick="fulfilCommission(${c.id})">Mark as ready</button>` : ''}
+                                    ${canReopen ? `<button class="btn btn-outline-primary" onclick="reopenCommission(${c.id})">Reopen</button>` : ''}
                                     ${canCancel ? `<button class="btn btn-outline-danger" onclick="cancelCommission(${c.id})">Cancel</button>` : ''}
                                 </div>
                             </div>
@@ -247,6 +250,10 @@
         }
 
         async function fulfilCommission(id) {
+            const c = byId.get(Number(id));
+            if (c && c.status !== 'paid') {
+                if (!confirm('This commission has not been marked as paid. Email the commissioner that the edition is ready anyway?')) return;
+            }
             const url = prompt('Optional: paste a link to the finished edition (leave blank to just notify the commissioner it\u2019s ready).');
             if (url === null) return; // cancelled
             try {
@@ -267,6 +274,20 @@
             try {
                 const res = await fetch(`/api/admin/commissions/${id}/cancel`, { method: 'POST', credentials: 'include' });
                 if (res.ok) load(); else alert('Could not cancel.');
+            } catch (e) { alert('Network error.'); }
+        }
+
+        async function reopenCommission(id) {
+            const c = byId.get(Number(id));
+            const next = c && c.price_pence
+                ? 'an offer, so you can send the edition and email the commissioner'
+                : 'an enquiry, so you can set a price';
+            if (!confirm('Reopen this commission? It goes back to ' + next + '.')) return;
+            try {
+                const res = await fetch(`/api/admin/commissions/${id}/reopen`, { method: 'POST', credentials: 'include' });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) { alert(data.message || 'Commission reopened.'); load(); }
+                else alert(data.error || 'Could not reopen.');
             } catch (e) { alert('Network error.'); }
         }
 
