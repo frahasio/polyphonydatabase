@@ -717,6 +717,26 @@ class EmailService {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     const link = `${base}/commission/${commission.access_token}`;
     const price = (commission.price_pence / 100).toLocaleString('en-GB', { style: 'currency', currency: commission.currency || 'GBP' });
+    const greeting = `<p style="margin-top:0;">Dear ${esc(commission.commissioner_name)},</p>
+        <p>Thank you for your commission enquiry for <strong>${esc(commission.piece_description)}</strong>.</p>`;
+    const note = commission.admin_note ? `<p>${esc(commission.admin_note)}</p>` : '';
+    const linkLine = `<p style="font-size:12px;color:#64748b;margin-top:0;">or copy this link: <a href="${esc(link)}" style="color:#8b1538;">${esc(link)}</a></p>`;
+
+    // A zero price is a gift. The email must not quote a fee or offer a way to pay.
+    if (!commission.price_pence) {
+      return this.sendMail({
+        to: commission.commissioner_email,
+        subject: 'Your edition commission',
+        html: emailShell(`${greeting}
+          <p>There is no charge for this edition.</p>
+          ${note}
+          <p style="margin-bottom:0;">You can follow it here:</p>
+          ${emailButton(link, 'View your commission')}
+          ${linkLine}
+          <p style="margin-bottom:0;">If you'd like to discuss anything, just reply to this email.</p>`),
+      });
+    }
+
     // Bank-transfer alternative: set BANK_TRANSFER_DETAILS (newlines and/or
     // pipes between segments, "Label: value" segments get a label column) to
     // include account details directly; otherwise we invite a reply.
@@ -730,13 +750,12 @@ class EmailService {
     return this.sendMail({
       to: commission.commissioner_email,
       subject: 'Your edition commission — price and next steps',
-      html: emailShell(`<p style="margin-top:0;">Dear ${esc(commission.commissioner_name)},</p>
-        <p>Thank you for your commission enquiry for <strong>${esc(commission.piece_description)}</strong>.</p>
+      html: emailShell(`${greeting}
         <p>I can prepare this edition for <strong>${esc(price)}</strong>.</p>
-        ${commission.admin_note ? `<p>${esc(commission.admin_note)}</p>` : ''}
+        ${note}
         <p style="margin-bottom:0;">To accept and pay by card, or to decline, please visit:</p>
         ${emailButton(link, 'Pay by card')}
-        <p style="font-size:12px;color:#64748b;margin-top:0;">or copy this link: <a href="${esc(link)}" style="color:#8b1538;">${esc(link)}</a></p>
+        ${linkLine}
         ${bankBlock}
         <p style="margin-bottom:0;">If you'd like to discuss changes first, just reply to this email.</p>`),
     });

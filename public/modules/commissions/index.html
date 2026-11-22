@@ -53,8 +53,9 @@
                         <label class="form-label">Price (GBP)</label>
                         <div class="input-group">
                             <span class="input-group-text">£</span>
-                            <input type="number" class="form-control" id="offerPrice" min="1" step="0.01" placeholder="0.00">
+                            <input type="number" class="form-control" id="offerPrice" min="0" step="0.01" placeholder="0.00">
                         </div>
+                        <div class="form-text">Enter 0 if there is no charge. The email will not ask for payment.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Note to commissioner <span class="text-muted">(optional)</span></label>
@@ -81,8 +82,8 @@
         const byId = new Map();
 
         function fmtPrice(pence, currency) {
-            if (!pence) return '';
-            return (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: currency || 'GBP' });
+            if (pence === null || pence === undefined || pence === '') return '';
+            return (Number(pence) / 100).toLocaleString('en-GB', { style: 'currency', currency: currency || 'GBP' });
         }
         function fmtDate(s) { return s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
 
@@ -124,7 +125,7 @@
                 // Editing is only allowed by the claimer (or when unclaimed).
                 const canEdit = !claimedByOther;
                 const canOffer = canEdit && (c.status === 'enquiry' || c.status === 'offered');
-                const canMarkPaid = canEdit && c.status === 'offered' && c.price_pence;
+                const canMarkPaid = canEdit && c.status === 'offered' && Number(c.price_pence) > 0;
                 const canFulfil = canEdit && (c.status === 'paid' || c.status === 'offered');
                 const canCancel = canEdit && c.status !== 'paid' && c.status !== 'fulfilled' && c.status !== 'cancelled';
                 const canReopen = canEdit && c.status === 'cancelled';
@@ -180,16 +181,16 @@
             const c = byId.get(Number(id));
             if (!c) return;
             offerId = id;
-            const pricePence = c.price_pence || 0;
             document.getElementById('offerPiece').textContent = c.piece_description || '';
-            document.getElementById('offerPrice').value = pricePence ? (pricePence / 100).toFixed(2) : '';
+            document.getElementById('offerPrice').value = (c.price_pence === null || c.price_pence === undefined || c.price_pence === '')
+                ? '' : (Number(c.price_pence) / 100).toFixed(2);
             document.getElementById('offerNote').value = '';
             offerModal.show();
         }
 
         document.getElementById('offerSendBtn').addEventListener('click', async () => {
             const pounds = parseFloat(document.getElementById('offerPrice').value);
-            if (!(pounds > 0)) { alert('Enter a valid price.'); return; }
+            if (!Number.isFinite(pounds) || pounds < 0) { alert('Enter a price, or 0 if there is no charge.'); return; }
             const btn = document.getElementById('offerSendBtn');
             btn.disabled = true;
             try {
@@ -251,7 +252,7 @@
 
         async function fulfilCommission(id) {
             const c = byId.get(Number(id));
-            if (c && c.status !== 'paid') {
+            if (c && c.status !== 'paid' && Number(c.price_pence) > 0) {
                 if (!confirm('This commission has not been marked as paid. Email the commissioner that the edition is ready anyway?')) return;
             }
             const url = prompt('Optional: paste a link to the finished edition (leave blank to just notify the commissioner it\u2019s ready).');
@@ -279,7 +280,7 @@
 
         async function reopenCommission(id) {
             const c = byId.get(Number(id));
-            const next = c && c.price_pence
+            const next = c && c.price_pence != null && c.price_pence !== ''
                 ? 'an offer, so you can send the edition and email the commissioner'
                 : 'an enquiry, so you can set a price';
             if (!confirm('Reopen this commission? It goes back to ' + next + '.')) return;

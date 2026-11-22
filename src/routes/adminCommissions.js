@@ -98,11 +98,15 @@ router.post('/:id/release', async (req, res) => {
 router.post('/:id/offer', async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
-    const pricePence = Math.round(Number(req.body.price_pence));
+    const rawPrice = req.body.price_pence;
+    const pricePence = Math.round(Number(rawPrice));
     const adminNote = String(req.body.admin_note || '').trim().slice(0, 4000);
 
-    if (!Number.isInteger(pricePence) || pricePence < 1) {
-      return res.status(400).json({ error: 'A valid price (in pence) is required' });
+    // 0 is a real price: the edition is free, and the offer email must not
+    // ask the commissioner to pay.
+    if (rawPrice === '' || rawPrice === null || rawPrice === undefined
+        || !Number.isInteger(pricePence) || pricePence < 0) {
+      return res.status(400).json({ error: 'Enter a price, or 0 if there is no charge' });
     }
 
     if (!(await loadEditable(req, res))) return;
@@ -143,7 +147,7 @@ router.post('/:id/mark-paid', async (req, res) => {
     const result = await pool.query(
       `UPDATE commissions
          SET status = 'paid', paid_at = NOW(), payment_note = $1, updated_at = NOW()
-       WHERE id = $2 AND status = 'offered' AND price_pence IS NOT NULL
+       WHERE id = $2 AND status = 'offered' AND price_pence > 0
        RETURNING *`,
       [note || 'Marked paid manually', id]
     );
@@ -222,7 +226,7 @@ router.post('/:id/reopen', async (req, res) => {
       return res.status(400).json({ error: 'Only a cancelled commission can be reopened' });
     }
 
-    const nextStatus = existing.price_pence ? 'offered' : 'enquiry';
+    const nextStatus = existing.price_pence != null ? 'offered' : 'enquiry';
     const result = await pool.query(
       `UPDATE commissions SET status = $1, updated_at = NOW()
        WHERE id = $2 AND status = 'cancelled'

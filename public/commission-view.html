@@ -22,14 +22,17 @@
                     </dl>
                     <div id="offerBlock" style="display:none">
                         <hr>
-                        <p class="mb-1">Agreed price:</p>
+                        <p class="mb-1" id="priceLabel">Agreed price:</p>
                         <p class="h4" id="price"></p>
                         <p id="adminNote" class="text-muted"></p>
-                        <div class="d-flex gap-2 mt-3">
-                            <button class="btn btn-success" id="payBtn"><i class="bi bi-credit-card me-1"></i>Accept &amp; pay by card</button>
-                            <button class="btn btn-outline-secondary" id="declineBtn">Decline</button>
+                        <div id="payActions">
+                            <div class="d-flex gap-2 mt-3">
+                                <button class="btn btn-success" id="payBtn"><i class="bi bi-credit-card me-1"></i>Accept &amp; pay by card</button>
+                                <button class="btn btn-outline-secondary" id="declineBtn">Decline</button>
+                            </div>
+                            <p class="text-muted small mt-2">Prefer to pay by bank transfer? Reply to our email and we'll send our account details. You can also reply if you'd like to discuss changes first.</p>
                         </div>
-                        <p class="text-muted small mt-2">Prefer to pay by bank transfer? Reply to our email and we'll send our account details. You can also reply if you'd like to discuss changes first.</p>
+                        <p id="freeNote" class="mt-3 mb-0" style="display:none">There is no charge for this edition.</p>
                     </div>
                     <div id="statusMessage"></div>
                 </div>
@@ -79,9 +82,16 @@
             }
 
             if (c.status === 'offered') {
+                const free = Number(c.price_pence) === 0;
                 document.getElementById('offerBlock').style.display = 'block';
+                document.getElementById('priceLabel').textContent = free ? 'Price:' : 'Agreed price:';
                 document.getElementById('price').textContent = fmtPrice(c.price_pence, c.currency);
                 document.getElementById('adminNote').textContent = c.admin_note || '';
+                document.getElementById('payActions').style.display = free ? 'none' : 'block';
+                document.getElementById('freeNote').style.display = free ? 'block' : 'none';
+                if (free) {
+                    document.getElementById('status').textContent = 'No charge — we\u2019ll be in touch with your edition';
+                }
             } else if (c.status === 'paid') {
                 document.getElementById('statusMessage').innerHTML =
                     '<div class="alert alert-success mt-3">Payment received — thank you! We\u2019ll email you about your edition.</div>';
