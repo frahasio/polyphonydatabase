@@ -13,6 +13,7 @@
   const DEFAULT_PAGE_NUMBER_V_MM = 8;
   const DEFAULT_PAGE_NUMBER_H_MM = 12;
   const DEFAULT_PAGE_NUMBER_SIZE_PT = 9;
+  const DEFAULT_LIST_INDENT_EM = 1.65;
   const DEFAULT_BLOCK_FONT_SCALE = 1;
   const GAP_FLEX_PX = 4;
   const MARGIN_TOLERANCE_PX = 10;
@@ -144,6 +145,7 @@
       ascClipPx: 3,
       pdfClipSafetyPx: 2,
       dropCapOffsetEm: 0.05,
+      listIndentEm: DEFAULT_LIST_INDENT_EM,
       previewDisplay: 'scroll',
       fontFamilyKey: BOOKLET_DEFAULT_FONT,
       rubricColor: '#8b1538',
@@ -179,6 +181,7 @@
         ascClipPx: 3,
         pdfClipSafetyPx: 2,
         dropCapOffsetEm: 0.05,
+        listIndentEm: DEFAULT_LIST_INDENT_EM,
         previewDisplay: 'scroll',
         fontFamilyKey: BOOKLET_DEFAULT_FONT,
         rubricColor: '#8b1538',
@@ -581,6 +584,13 @@
     );
     var dco = Number(state.settings.dropCapOffsetEm);
     root.style.setProperty('--booklet-drop-cap-offset', (Number.isFinite(dco) ? dco : 0.05) + 'em');
+    var listIndent = getSetting('listIndentEm', DEFAULT_LIST_INDENT_EM);
+    listIndent = Math.min(4, Math.max(0, listIndent));
+    root.style.setProperty('--booklet-list-indent', listIndent + 'em');
+    // Zero indent puts the number on the text line. A hanging marker with no
+    // padding is clipped by the page, so only a positive indent hangs.
+    root.style.setProperty('--booklet-list-position', listIndent === 0 ? 'inside' : 'outside');
+    root.style.setProperty('--booklet-list-item-pad', listIndent === 0 ? '0em' : '0.35em');
   }
 
   function getContentWidthPx() {
@@ -1721,6 +1731,12 @@
     parsed.settings.autoHyphenate = parsed.settings.autoHyphenate !== false;
     const pnc = parsed.settings.pageNumberColor || '#000000';
     parsed.settings.pageNumberColor = /^#[0-9a-f]{6}$/i.test(pnc) ? pnc : '#000000';
+    parsed.settings.listIndentEm = parseBoundedNumber(
+      parsed.settings.listIndentEm,
+      0,
+      4,
+      DEFAULT_LIST_INDENT_EM
+    );
     const mg = Number(parsed.settings.marginMm);
     parsed.settings.marginMm = Number.isFinite(mg)
       ? Math.min(40, Math.max(6, Math.round(mg)))
@@ -2016,6 +2032,7 @@
     syncNum('inpMarginLeft', 'marginLeftMm', DEFAULT_BOOKLET_MARGIN_MM);
     syncNum('inpMarginRight', 'marginRightMm', DEFAULT_BOOKLET_MARGIN_MM);
     syncNum('inpSectionGap', 'sectionGapMm', DEFAULT_SECTION_GAP_AFTER_MM);
+    syncNum('inpListIndent', 'listIndentEm', DEFAULT_LIST_INDENT_EM);
     var pnCfg = getPageNumberConfig();
     var pnSel = document.getElementById('selPageNumbers');
     if (pnSel) pnSel.value = pnCfg.position;
@@ -5822,6 +5839,9 @@
       '--booklet-rubric-color',
       '--booklet-liturgical-symbol-color',
       '--booklet-drop-cap-offset',
+      '--booklet-list-indent',
+      '--booklet-list-position',
+      '--booklet-list-item-pad',
     ];
     return names
       .map(function (n) {
@@ -6735,6 +6755,19 @@
     bindLayoutSetting('inpMarginLeft', 'marginLeftMm', 4, 50, DEFAULT_BOOKLET_MARGIN_MM);
     bindLayoutSetting('inpMarginRight', 'marginRightMm', 4, 50, DEFAULT_BOOKLET_MARGIN_MM);
     bindLayoutSetting('inpSectionGap', 'sectionGapMm', 0, 40, DEFAULT_SECTION_GAP_AFTER_MM);
+    (function () {
+      var el = document.getElementById('inpListIndent');
+      if (!el) return;
+      el.addEventListener('change', function () {
+        var raw = parseFloat(String(el.value).trim().replace(',', '.'));
+        var n = Number.isFinite(raw) ? Math.min(4, Math.max(0, raw)) : DEFAULT_LIST_INDENT_EM;
+        state.settings.listIndentEm = Math.round(n * 20) / 20;
+        el.value = String(state.settings.listIndentEm);
+        applyCssVars();
+        scheduleAutosave();
+        markLayoutStale();
+      });
+    })();
     document.getElementById('selPageNumbers')?.addEventListener('change', function (e) {
       var v = String(e.target.value);
       state.settings.pageNumbers = PAGE_NUMBER_POSITIONS.indexOf(v) >= 0 ? v : 'off';

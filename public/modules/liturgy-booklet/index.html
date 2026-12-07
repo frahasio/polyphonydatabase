@@ -552,8 +552,8 @@
         .booklet-rich-ed ol,
         .booklet-rich-ed ul {
             margin: 0;
-            padding-inline-start: 1.65em;
-            list-style-position: outside;
+            padding-inline-start: var(--booklet-list-indent, 1.65em);
+            list-style-position: var(--booklet-list-position, outside);
         }
         .booklet-richtext ol,
         .booklet-rich-ed ol {
@@ -566,7 +566,7 @@
         .booklet-richtext li,
         .booklet-rich-ed li {
             margin: 0;
-            padding-inline-start: 0.35em;
+            padding-inline-start: var(--booklet-list-item-pad, 0.35em);
         }
         .booklet-reading-parallel {
             width: 100%;
@@ -1110,6 +1110,10 @@
                     <label class="d-flex flex-column gap-0">
                         <span>Section gap (mm)</span>
                         <input type="number" id="inpSectionGap" class="form-control form-control-sm" style="width:4.5rem" min="0" max="40" step="1" value="8">
+                    </label>
+                    <label class="d-flex flex-column gap-0" title="Space reserved for numbered and bulleted lists, in ems. 0 places the number on the text line, flush with the left edge. The previous default is 1.65.">
+                        <span>List indent (em)</span>
+                        <input type="number" id="inpListIndent" class="form-control form-control-sm" style="width:4.5rem" min="0" max="4" step="0.05" value="1.65">
                     </label>
                     <label class="d-flex flex-column gap-0">
                         <span>Gap tolerance (px)</span>
